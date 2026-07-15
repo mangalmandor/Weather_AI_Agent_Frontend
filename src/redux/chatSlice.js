@@ -1,19 +1,22 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { weatherAgentApi } from '../services/api';
 
-// Thunk for POST /chat
+// 1. Thunk to send a user query to POST /chat
 export const fetchAgentResponse = createAsyncThunk(
     'chat/fetchAgentResponse',
     async (chatPayload, { rejectWithValue }) => {
         try {
-            return await weatherAgentApi.sendMessage(chatPayload);
+            // chatPayload looks like: { query: "User text message" }
+            const data = await weatherAgentApi.sendMessage(chatPayload);
+            // Assuming your Python API returns: { response: "AI text output" }
+            return data.response;
         } catch (error) {
             return rejectWithValue(error.message);
         }
     }
 );
 
-// Thunk for GET /history/{session_id}
+// 2. Thunk to load past conversations from GET /history/{session_id}
 export const fetchChatHistory = createAsyncThunk(
     'chat/fetchChatHistory',
     async (sessionId, { rejectWithValue }) => {
@@ -25,35 +28,70 @@ export const fetchChatHistory = createAsyncThunk(
     }
 );
 
+const initialState = {
+    messages: [
+        {
+            id: 1,
+            role: 'agent',
+            text: "Nexus Core initialized. I am your meteorological intelligence agent. Provide coordinates or describe your environmental inquiry.",
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }
+    ],
+    sessionLogs: [],
+    isProcessing: false,
+    error: null,
+};
+
 const chatSlice = createSlice({
     name: 'chat',
-    initialState: {
-        messages: [],
-        sessionHistory: [],
-        isProcessing: false,
-        error: null,
+    initialState,
+    reducers: {
+        addUserMessage: (state, action) => {
+            state.messages.push({
+                id: Date.now(),
+                role: 'user',
+                text: action.payload,
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            });
+        },
+        clearChat: (state) => {
+            state.messages = [initialState.messages[0]];
+            state.error = null;
+        }
     },
-    reducers: { /* standard reducers go here */ },
     extraReducers: (builder) => {
         builder
-            // Handle POST /chat
-            .addCase(fetchAgentResponse.pending, (state) => { state.isProcessing = true; })
+            // Handle Chat Stream
+            .addCase(fetchAgentResponse.pending, (state) => {
+                state.isProcessing = true;
+                state.error = null;
+            })
             .addCase(fetchAgentResponse.fulfilled, (state, action) => {
                 state.isProcessing = false;
-                // Assuming backend returns { response: "text" }
-                state.messages.push({ role: 'agent', text: action.payload.response });
+                state.messages.push({
+                    id: Date.now(),
+                    role: 'agent',
+                    text: action.payload,
+                    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                });
             })
             .addCase(fetchAgentResponse.rejected, (state, action) => {
                 state.isProcessing = false;
                 state.error = action.payload;
+                state.messages.push({
+                    id: Date.now(),
+                    role: 'agent',
+                    text: "Terminal link interrupted. Failed to get a payload back from the agent.",
+                    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                });
             })
 
-            // Handle GET /history/{session_id}
+            // Handle Log History
             .addCase(fetchChatHistory.fulfilled, (state, action) => {
-                // Store the fetched history array in Redux
-                state.sessionHistory = action.payload;
+                state.sessionLogs = action.payload; // Updates your sidebar list
             });
     }
 });
 
+export const { addUserMessage, clearChat } = chatSlice.actions;
 export default chatSlice.reducer;

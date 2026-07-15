@@ -1,34 +1,29 @@
-import { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { addUserMessage, fetchAgentResponse, clearChat, fetchChatHistory } from '../redux/chatSlice';
 import { Mic, MicOff, Send, Cpu, Globe, Terminal, CloudRain, Wind, Zap, Trash2, PlusCircle, History, X } from 'lucide-react';
 
 const WeatherAgentPage = () => {
+    const dispatch = useDispatch();
+
+    // Extract state from Redux
+    const { messages, isProcessing, sessionLogs } = useSelector((state) => state.chat);
+
     const [inputQuery, setInputQuery] = useState('');
     const [isListening, setIsListening] = useState(false);
-    const [isProcessing, setIsProcessing] = useState(false);
     const [showHistory, setShowHistory] = useState(false);
     const messagesEndRef = useRef(null);
-
-    const initialGreeting = {
-        id: 1,
-        role: 'agent',
-        text: "Nexus Core initialized. I am your meteorological intelligence agent. Provide coordinates or describe your environmental inquiry.",
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-
-    const [messages, setMessages] = useState([initialGreeting]);
-
-    // Simulated Chat History
-    const mockHistory = [
-        { id: 1, query: "Storm tracking near Florida", date: "Yesterday" },
-        { id: 2, query: "Atmospheric pressure in Tokyo", date: "Yesterday" },
-        { id: 3, query: "Will it rain in Indore tomorrow?", date: "2 days ago" },
-    ];
 
     const suggestions = [
         { icon: <CloudRain className="w-4 h-4" />, text: "Will it rain in Indore tomorrow?" },
         { icon: <Wind className="w-4 h-4" />, text: "Current wind speed in Tokyo" },
         { icon: <Zap className="w-4 h-4" />, text: "Track severe storms near me" }
     ];
+
+    // Load the logs from the backend on mount
+    useEffect(() => {
+        dispatch(fetchChatHistory('session_01'));
+    }, [dispatch]);
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -44,40 +39,20 @@ const WeatherAgentPage = () => {
 
         if (!textToProcess.trim()) return;
 
-        const newUserMsg = {
-            // id: Date.now(),
-            role: 'user',
-            text: textToProcess,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        };
-        setMessages(prev => [...prev, newUserMsg]);
+        // 1. Instantly display user text in UI via Redux
+        dispatch(addUserMessage(textToProcess));
         setInputQuery('');
-        setIsProcessing(true);
         setIsListening(false);
 
-        // Simulate AI Response delay
-        setTimeout(() => {
-            const aiResponse = {
-                id: Date.now() + 1,
-                role: 'agent',
-                text: `Telemetry analyzed for "${textToProcess}". Based on current atmospheric models, conditions indicate stable barometric pressure with normal parameters for this region.`,
-                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            };
-            setMessages(prev => [...prev, aiResponse]);
-            setIsProcessing(false);
-        }, 1500);
+        // 2. Fire action to Python backend POST /chat with the CORRECT payload format
+        dispatch(fetchAgentResponse({
+            session_id: "session_01", // You can make this dynamic later if needed
+            message: textToProcess
+        }));
     };
 
-    // Chat Actions
-    const handleClearChat = () => {
-        setMessages([initialGreeting]);
-    };
-
-    const handleNewChat = () => {
-        // In a real app, you would save the current chat to history here before clearing
-        setMessages([initialGreeting]);
-    };
-
+    const handleClearChat = () => dispatch(clearChat());
+    const handleNewChat = () => dispatch(clearChat());
     const toggleMic = () => setIsListening(!isListening);
 
     return (
@@ -193,7 +168,7 @@ const WeatherAgentPage = () => {
                         )}
                         <div ref={messagesEndRef} />
 
-                        {/* History Drawer Overlay (Slides over messages area) */}
+                        {/* History Drawer Overlay */}
                         <div className={`absolute inset-y-0 right-0 w-full sm:w-80 bg-slate-950/95 backdrop-blur-md border-l border-slate-800 z-20 transform transition-transform duration-300 ease-in-out ${showHistory ? 'translate-x-0' : 'translate-x-full'
                             }`}>
                             <div className="p-6 h-full flex flex-col">
@@ -208,12 +183,17 @@ const WeatherAgentPage = () => {
                                 </div>
 
                                 <div className="flex-1 overflow-y-auto space-y-4 pr-2 scrollbar-thin scrollbar-thumb-slate-800">
-                                    {mockHistory.map((item) => (
-                                        <button key={item.id} className="w-full text-left p-4 bg-slate-900/50 border border-slate-800 rounded-xl hover:border-blue-500/30 hover:bg-slate-800 transition-colors group">
-                                            <p className="text-sm text-slate-300 truncate group-hover:text-blue-300">{item.query}</p>
-                                            <span className="text-xs text-slate-500 mt-1 block font-mono">{item.date}</span>
-                                        </button>
-                                    ))}
+                                    {/* FIXED: Mapped over sessionLogs instead of mockHistory */}
+                                    {sessionLogs && sessionLogs.length > 0 ? (
+                                        sessionLogs.map((item, idx) => (
+                                            <button key={item.id || idx} className="w-full text-left p-4 bg-slate-900/50 border border-slate-800 rounded-xl hover:border-blue-500/30 hover:bg-slate-800 transition-colors group">
+                                                <p className="text-sm text-slate-300 truncate group-hover:text-blue-300">{item.query || "Chat Session"}</p>
+                                                <span className="text-xs text-slate-500 mt-1 block font-mono">{item.date || "Past Log"}</span>
+                                            </button>
+                                        ))
+                                    ) : (
+                                        <p className="text-sm text-slate-500 text-center mt-10">No past sessions found.</p>
+                                    )}
                                 </div>
                             </div>
                         </div>
