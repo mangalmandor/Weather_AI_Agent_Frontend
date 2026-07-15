@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addUserMessage, fetchAgentResponse, clearChat, fetchChatHistory } from '../redux/chatSlice';
 import { Mic, MicOff, Send, Cpu, Globe, Terminal, CloudRain, Wind, Zap, Trash2, PlusCircle, History, X } from 'lucide-react';
@@ -8,6 +8,7 @@ const WeatherAgentPage = () => {
 
     // Extract state from Redux
     const { messages, isProcessing, sessionLogs } = useSelector((state) => state.chat);
+    console.log("Raw Session Logs from Redux:", sessionLogs);
 
     const [inputQuery, setInputQuery] = useState('');
     const [isListening, setIsListening] = useState(false);
@@ -185,12 +186,20 @@ const WeatherAgentPage = () => {
                                 <div className="flex-1 overflow-y-auto space-y-4 pr-2 scrollbar-thin scrollbar-thumb-slate-800">
                                     {/* FIXED: Mapped over sessionLogs instead of mockHistory */}
                                     {sessionLogs && sessionLogs.length > 0 ? (
-                                        sessionLogs.map((item, idx) => (
-                                            <button key={item.id || idx} className="w-full text-left p-4 bg-slate-900/50 border border-slate-800 rounded-xl hover:border-blue-500/30 hover:bg-slate-800 transition-colors group">
-                                                <p className="text-sm text-slate-300 truncate group-hover:text-blue-300">{item.query || "Chat Session"}</p>
-                                                <span className="text-xs text-slate-500 mt-1 block font-mono">{item.date || "Past Log"}</span>
-                                            </button>
-                                        ))
+                                        sessionLogs
+                                            // Optional: Filter to only show what the user asked in the sidebar history
+                                            .filter(item => item.role === 'user')
+                                            .map((item, idx) => (
+                                                <button key={idx} className="w-full text-left p-4 bg-slate-900/50 border border-slate-800 rounded-xl hover:border-blue-500/30 hover:bg-slate-800 transition-colors group">
+                                                    {/* Access the exact 'message' key from your backend */}
+                                                    <p className="text-sm text-slate-300 truncate group-hover:text-blue-300">
+                                                        {item.message}
+                                                    </p>
+                                                    <span className="text-xs text-slate-500 mt-1 block font-mono">
+                                                        Past Log
+                                                    </span>
+                                                </button>
+                                            ))
                                     ) : (
                                         <p className="text-sm text-slate-500 text-center mt-10">No past sessions found.</p>
                                     )}

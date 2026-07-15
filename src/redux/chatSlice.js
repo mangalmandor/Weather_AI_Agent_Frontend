@@ -33,7 +33,7 @@ const initialState = {
         {
             id: 1,
             role: 'agent',
-            text: "Nexus Core initialized. I am your meteorological intelligence agent. Provide coordinates or describe your environmental inquiry.",
+            text: "Hii, I'm your weather assistant Alaska. How may i help you today.",
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
     ],
@@ -81,14 +81,14 @@ const chatSlice = createSlice({
                 state.messages.push({
                     id: Date.now(),
                     role: 'agent',
-                    text: "Terminal link interrupted. Failed to get a payload back from the agent.",
+                    text: "Oppps! Couldn't reach to server.",
                     timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                 });
             })
 
             // Handle Log History
             .addCase(fetchChatHistory.fulfilled, (state, action) => {
-                state.sessionLogs = action.payload; // Updates your sidebar list
+                state.sessionLogs = action.payload.messages; // Updates your sidebar list
             });
     }
 });
