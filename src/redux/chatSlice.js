@@ -55,6 +55,7 @@ const chatSlice = createSlice({
             });
         },
         clearChat: (state) => {
+            // alert("Are you sure? All the chats will be deleted permanently.")
             state.messages = [initialState.messages[0]];
             state.error = null;
         }

@@ -196,7 +196,7 @@ const WeatherAgentPage = () => {
                                                         {item.message}
                                                     </p>
                                                     <span className="text-xs text-slate-500 mt-1 block font-mono">
-                                                        Past Log
+                                                        {item.role}
                                                     </span>
                                                 </button>
                                             ))
