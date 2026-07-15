@@ -45,7 +45,7 @@ const WeatherAgentPage = () => {
         if (!textToProcess.trim()) return;
 
         const newUserMsg = {
-            id: Date.now(),
+            // id: Date.now(),
             role: 'user',
             text: textToProcess,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
