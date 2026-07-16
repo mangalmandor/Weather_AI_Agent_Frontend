@@ -10,13 +10,16 @@ import {
 const LiveWeather = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const dispatch = useDispatch();
+    const [isTyping, setIsTyping] = useState(false);
 
     const { currentWeather, isLoading, error } = useSelector((state) => state.weather);
-    console.log(currentWeather);    
+    console.log(currentWeather);
+    const showSkeleton = isLoading || isTyping;
 
     const debouncedSearch = useMemo(
         () =>
             debounce((query) => {
+                setIsTyping(false);
                 if (query.trim()) {
                     dispatch(fetchWeatherData(query));
                 }
@@ -27,6 +30,10 @@ const LiveWeather = () => {
     const handleInputChange = (e) => {
         const value = e.target.value;
         setSearchQuery(value);
+
+        if (value.trim()) setIsTyping(true);
+        if (!value.trim()) setIsTyping(false);
+
         debouncedSearch(value);
     };
 
@@ -34,6 +41,7 @@ const LiveWeather = () => {
         e.preventDefault();
         if (!searchQuery.trim()) return;
 
+        setIsTyping(false);
         debouncedSearch.cancel();
         dispatch(fetchWeatherData(searchQuery));
     };
@@ -95,10 +103,49 @@ const LiveWeather = () => {
                     </div>
                 )}
 
-                {isLoading && (
-                    <div className="flex flex-col items-center justify-center py-16 text-cyan-400 space-y-4">
-                        <Loader2 className="w-10 h-10 animate-spin" />
-                        <p className="text-sm tracking-widest uppercase animate-pulse">Establishing Connection...</p>
+                {/* --- SKELETON SHADOW LOADER --- */}
+                {showSkeleton && (
+                    <div className="bg-slate-900/40 backdrop-blur-md border border-slate-800 rounded-3xl p-8 shadow-2xl relative overflow-hidden w-full animate-pulse">
+
+                        {/* Skeleton Top Section */}
+                        <div className="flex items-center justify-between mb-8">
+                            <div className="flex items-center">
+                                <div className="w-10 h-10 bg-slate-800/80 rounded-lg mr-3"></div>
+                                <div>
+                                    <div className="w-32 h-6 bg-slate-800/80 rounded-md mb-2"></div>
+                                    <div className="w-24 h-4 bg-slate-800/80 rounded-md"></div>
+                                </div>
+                            </div>
+                            <div className="w-14 h-6 bg-slate-800/80 rounded-full"></div>
+                        </div>
+
+                        {/* Skeleton Middle Section */}
+                        <div className="flex items-center justify-between mb-8 border-b border-slate-700/50 pb-8">
+                            <div>
+                                <div className="w-32 h-20 bg-slate-800/80 rounded-xl mb-3"></div>
+                                <div className="w-24 h-5 bg-slate-800/80 rounded-md"></div>
+                            </div>
+                            <div className="space-y-2 flex flex-col items-end">
+                                <div className="w-16 h-4 bg-slate-800/80 rounded-md"></div>
+                                <div className="w-12 h-8 bg-slate-800/80 rounded-md"></div>
+                            </div>
+                        </div>
+
+                        {/* Skeleton Grid Section */}
+                        <div className="grid grid-cols-2 gap-4 mb-10">
+                            <div className="h-20 bg-slate-800/80 rounded-2xl"></div>
+                            <div className="h-20 bg-slate-800/80 rounded-2xl"></div>
+                        </div>
+
+                        {/* Skeleton Bottom Forecast Section */}
+                        <div className="pt-4 border-t border-slate-700/50">
+                            <div className="w-32 h-4 bg-slate-800/80 rounded-md mb-6"></div>
+                            <div className="flex gap-4 overflow-hidden">
+                                {[...Array(5)].map((_, i) => (
+                                    <div key={i} className="min-w-[100px] h-32 bg-slate-800/80 rounded-2xl flex-shrink-0"></div>
+                                ))}
+                            </div>
+                        </div>
                     </div>
                 )}
 
@@ -109,7 +156,7 @@ const LiveWeather = () => {
                     </div>
                 )}
 
-                {currentWeather && !isLoading && (
+                {currentWeather && !showSkeleton && (
                     <div className="bg-gradient-to-b from-blue-900/20 to-slate-900/80 backdrop-blur-xl border border-blue-500/20 rounded-3xl p-8 shadow-2xl relative overflow-hidden transform animate-[fadeIn_0.5s_ease-out]">
                         <div className="absolute -top-20 -right-20 opacity-5 pointer-events-none">
                             <Cloud className="w-96 h-96 text-blue-300" />
@@ -145,7 +192,7 @@ const LiveWeather = () => {
                             </div>
                             <div className="text-right text-slate-400 space-y-1">
                                 <p className="text-sm">Feels like</p>
-                                <p className="text-2xl font-medium text-slate-200">{currentWeather.feels_like || currentWeather.temp}°</p>
+                                <p className="text-2xl font-medium text-slate-200">{currentWeather.feels_like || currentWeather.temperature}°</p>
                             </div>
                         </div>
 
