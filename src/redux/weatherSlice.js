@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { weatherAgentApi } from '../services/api';
 
-// Thunk for GET /weather/{city}
+// Renamed this to fetchWeatherData to match your LiveWeather.jsx import
 export const fetchWeatherData = createAsyncThunk(
     'weather/fetchWeatherData',
     async (city, { rejectWithValue }) => {
@@ -16,24 +16,37 @@ export const fetchWeatherData = createAsyncThunk(
 const weatherSlice = createSlice({
     name: 'weather',
     initialState: {
-        currentWeather: null,
-        isLoading: false,
-        error: null,
+        // Read from localStorage on startup so it survives reloads
+        currentWeather: JSON.parse(localStorage.getItem('cached_weather')) || null,
+        isSearching: false,
+        error: null
     },
-    reducers: {},
+    reducers: {
+        clearWeather: (state) => {
+            state.currentWeather = null;
+            localStorage.removeItem('cached_weather');
+        }
+    },
     extraReducers: (builder) => {
         builder
-            .addCase(fetchWeatherData.pending, (state) => { state.isLoading = true; })
+            // Updated to use the correct fetchWeatherData thunk
+            .addCase(fetchWeatherData.pending, (state) => {
+                state.isSearching = true;
+                state.error = null;
+            })
             .addCase(fetchWeatherData.fulfilled, (state, action) => {
-                state.isLoading = false;
-                // Store the city weather data globally
+                state.isSearching = false;
                 state.currentWeather = action.payload;
+
+                // Save the successful response to localStorage
+                localStorage.setItem('cached_weather', JSON.stringify(action.payload));
             })
             .addCase(fetchWeatherData.rejected, (state, action) => {
-                state.isLoading = false;
+                state.isSearching = false;
                 state.error = action.payload;
             });
     }
 });
 
+export const { clearWeather } = weatherSlice.actions;
 export default weatherSlice.reducer;
