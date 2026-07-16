@@ -1,14 +1,21 @@
 import { useState, useRef, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { addUserMessage, fetchAgentResponse, clearChat, fetchChatHistory } from '../redux/chatSlice';
+import {
+    addUserMessage,
+    fetchAgentResponse,
+    clearChat,
+    fetchChatHistory,
+    startNewSession, // Ensure your slice implements these or similar actions
+    loadSession,
+    fetchSessionLog  // Add the dispatch action to pull GET /sessions
+} from '../redux/chatSlice';
 import { Mic, MicOff, Send, Cpu, Globe, Terminal, CloudRain, Wind, Zap, Trash2, PlusCircle, History, X } from 'lucide-react';
 
 const WeatherAgentPage = () => {
     const dispatch = useDispatch();
 
-    // Extract state from Redux
-    const { messages, isProcessing, sessionLogs } = useSelector((state) => state.chat);
-    console.log("Raw Session Logs from Redux:", sessionLogs);
+    // 1. DYNAMIC SESSION ID: Extract active sessionId along with messages and logs
+    const { messages, isProcessing, sessionLogs, sessionId } = useSelector((state) => state.chat);
 
     const [inputQuery, setInputQuery] = useState('');
     const [isListening, setIsListening] = useState(false);
@@ -21,10 +28,19 @@ const WeatherAgentPage = () => {
         { icon: <Zap className="w-4 h-4" />, text: "Track severe storms near me" }
     ];
 
-    // Load the logs from the backend on mount
+    // 2. BACKEND LOAD: Fetch all active session groups for the history drawer on component mount
     useEffect(() => {
-        dispatch(fetchChatHistory('session_01'));
-    }, [dispatch]);
+        if (dispatch(fetchSessionLog)) {
+            dispatch(fetchSessionLog());
+        }
+    }, [dispatch, sessionId]);
+
+    // 3. DYNAMIC CONVERSATION LOAD: Fetch specific messages every time the active session changes
+    useEffect(() => {
+        if (sessionId) {
+            dispatch(fetchChatHistory(sessionId));
+        }
+    }, [dispatch, sessionId]);
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -40,20 +56,39 @@ const WeatherAgentPage = () => {
 
         if (!textToProcess.trim()) return;
 
-        // 1. Instantly display user text in UI via Redux
+        // Display user text via Redux state instantly
         dispatch(addUserMessage(textToProcess));
         setInputQuery('');
         setIsListening(false);
 
-        // 2. Fire action to Python backend POST /chat with the CORRECT payload format
+        // Fire payload utilizing the dynamic active sessionId
         dispatch(fetchAgentResponse({
-            session_id: "session_01", // You can make this dynamic later if needed
+            session_id: sessionId || "session_default",
             message: textToProcess
         }));
     };
 
     const handleClearChat = () => dispatch(clearChat());
-    const handleNewChat = () => dispatch(clearChat());
+
+    // 4. GENERATE NEW SESSION: Dispatch action to wipe message stack and assign a fresh UUID
+    const handleNewChat = () => {
+        if (dispatch(startNewSession)) {
+            dispatch(startNewSession());
+        } else {
+            dispatch(clearChat());
+        }
+    };
+
+    // 5. SWITCH SESSION: Click handler to view past logs and fetch their target message trees
+    const handleSelectSession = (id) => {
+        if (dispatch(loadSession)) {
+            dispatch(loadSession(id));
+        } else {
+            dispatch(fetchChatHistory(id));
+        }
+        setShowHistory(false); // Close the history panel right after selection
+    };
+
     const toggleMic = () => setIsListening(!isListening);
 
     return (
@@ -134,26 +169,34 @@ const WeatherAgentPage = () => {
 
                     {/* Messages Area */}
                     <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin scrollbar-thumb-slate-800 relative">
-                        {messages.map((msg) => (
-                            <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                <div className={`max-w-[85%] rounded-2xl p-4 flex gap-4 ${msg.role === 'user'
-                                    ? 'bg-blue-600/20 border border-blue-500/30 text-blue-100 rounded-tr-none'
-                                    : 'bg-slate-800/60 border border-slate-700/50 text-slate-300 rounded-tl-none'
-                                    }`}>
-                                    {msg.role === 'agent' && (
-                                        <div className="mt-1 flex-shrink-0">
-                                            <Cpu className="w-5 h-5 text-cyan-400" />
+                        {messages.length === 0 ? (
+                            <div className="text-center text-slate-500 text-sm mt-20">
+                                Terminal initialized. Awaiting queries...
+                            </div>
+                        ) : (
+                            messages.map((msg) => (
+                                <div key={msg.id || msg._id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                    <div className={`max-w-[85%] rounded-2xl p-4 flex gap-4 ${msg.role === 'user'
+                                        ? 'bg-blue-600/20 border border-blue-500/30 text-blue-100 rounded-tr-none'
+                                        : 'bg-slate-800/60 border border-slate-700/50 text-slate-300 rounded-tl-none'
+                                        }`}>
+                                        {msg.role !== 'user' && (
+                                            <div className="mt-1 flex-shrink-0">
+                                                <Cpu className="w-5 h-5 text-cyan-400" />
+                                            </div>
+                                        )}
+                                        <div>
+                                            <p className="text-sm leading-relaxed">{msg.text || msg.message}</p>
+                                            {msg.timestamp && (
+                                                <span className="text-[10px] text-slate-500 mt-2 block font-mono">
+                                                    {msg.timestamp}
+                                                </span>
+                                            )}
                                         </div>
-                                    )}
-                                    <div>
-                                        <p className="text-sm leading-relaxed">{msg.text}</p>
-                                        <span className="text-[10px] text-slate-500 mt-2 block font-mono">
-                                            {msg.timestamp}
-                                        </span>
                                     </div>
                                 </div>
-                            </div>
-                        ))}
+                            ))
+                        )}
 
                         {isProcessing && (
                             <div className="flex justify-start">
@@ -184,22 +227,24 @@ const WeatherAgentPage = () => {
                                 </div>
 
                                 <div className="flex-1 overflow-y-auto space-y-4 pr-2 scrollbar-thin scrollbar-thumb-slate-800">
-                                    {/* FIXED: Mapped over sessionLogs instead of mockHistory */}
                                     {sessionLogs && sessionLogs.length > 0 ? (
-                                        sessionLogs
-                                            // Optional: Filter to only show what the user asked in the sidebar history
-                                            .filter(item => item.role === 'user')
-                                            .map((item, idx) => (
-                                                <button key={idx} className="w-full text-left p-4 bg-slate-900/50 border border-slate-800 rounded-xl hover:border-blue-500/30 hover:bg-slate-800 transition-colors group">
-                                                    {/* Access the exact 'message' key from your backend */}
-                                                    <p className="text-sm text-slate-300 truncate group-hover:text-blue-300">
-                                                        {item.message}
-                                                    </p>
-                                                    <span className="text-xs text-slate-500 mt-1 block font-mono">
-                                                        {item.role}
-                                                    </span>
-                                                </button>
-                                            ))
+                                        sessionLogs.map((item, idx) => (
+                                            <button
+                                                key={item.id || idx}
+                                                onClick={() => handleSelectSession(item.id)}
+                                                className={`w-full text-left p-4 border rounded-xl transition-colors group ${sessionId === item.id
+                                                    ? 'bg-blue-500/10 border-blue-500/40 text-blue-200'
+                                                    : 'bg-slate-900/50 border-slate-800 hover:border-blue-500/30 hover:bg-slate-800 text-slate-300'
+                                                    }`}
+                                            >
+                                                <p className="text-sm font-medium truncate group-hover:text-blue-300">
+                                                    {item.title || `Conversation ${item.id.slice(0, 5)}...`}
+                                                </p>
+                                                <span className="text-[10px] text-slate-500 mt-1 block font-mono">
+                                                    {item.date || "Archived"}
+                                                </span>
+                                            </button>
+                                        ))
                                     ) : (
                                         <p className="text-sm text-slate-500 text-center mt-10">No past sessions found.</p>
                                     )}
@@ -210,13 +255,12 @@ const WeatherAgentPage = () => {
 
                     {/* Input & Suggestions Area */}
                     <div className="p-4 bg-slate-950/80 border-t border-slate-700/50 z-30">
-
-                        {messages.length <= 1 && (
+                        {messages.length === 0 && (
                             <div className="flex flex-wrap gap-2 mb-4">
                                 {suggestions.map((suggestion, idx) => (
                                     <button
                                         key={idx}
-                                        onClick={() => handleSend(null, suggestion.text)}
+                                        onClick={(e) => handleSend(e, suggestion.text)}
                                         className="flex items-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-blue-500/50 rounded-xl text-xs text-slate-300 transition-colors"
                                     >
                                         <span className="text-blue-400">{suggestion.icon}</span>

@@ -26,5 +26,11 @@ export const weatherAgentApi = {
         const response = await fetch(`${BASE_URL}/history/${sessionId}`);
         if (!response.ok) throw new Error(`History API Error: ${response.status}`);
         return await response.json();
+    },
+
+    getAllSessions: async () => {
+        const response = await fetch(`${BASE_URL}/sessions`);
+        if (!response.ok) throw new Error(`Sessions API Error: ${response.status}`);
+        return await response.json();
     }
 };

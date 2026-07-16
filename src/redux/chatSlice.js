@@ -6,9 +6,8 @@ export const fetchAgentResponse = createAsyncThunk(
     'chat/fetchAgentResponse',
     async (chatPayload, { rejectWithValue }) => {
         try {
-            // chatPayload looks like: { query: "User text message" }
+            // chatPayload looks like: { session_id: "...", message: "..." }
             const data = await weatherAgentApi.sendMessage(chatPayload);
-            // Assuming your Python API returns: { response: "AI text output" }
             return data.response;
         } catch (error) {
             return rejectWithValue(error.message);
@@ -28,16 +27,30 @@ export const fetchChatHistory = createAsyncThunk(
     }
 );
 
+// 3. Thunk to load the list of all sessions for the sidebar from GET /sessions
+export const fetchSessionLog = createAsyncThunk(
+    'chat/fetchSessionLog',
+    async (_, { rejectWithValue }) => {
+        try {
+            const data = await weatherAgentApi.getAllSessions();
+            return data.sessions;
+        } catch (error) {
+            return rejectWithValue(error.message);
+        }
+    }
+);
+
 const initialState = {
     messages: [
         {
             id: 1,
             role: 'agent',
-            text: "Hii, I'm your weather assistant Alaska. How may i help you today.",
+            text: "Hii, I'm your weather assistant Alaska. How may I help you today?",
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
     ],
     sessionLogs: [],
+    sessionId: crypto.randomUUID(), // Generates an ID on initial load
     isProcessing: false,
     error: null,
 };
@@ -55,14 +68,23 @@ const chatSlice = createSlice({
             });
         },
         clearChat: (state) => {
-            // alert("Are you sure? All the chats will be deleted permanently.")
             state.messages = [initialState.messages[0]];
             state.error = null;
+        },
+        // Generates a fresh UUID and resets the chat window
+        startNewSession: (state) => {
+            state.sessionId = crypto.randomUUID();
+            state.messages = [initialState.messages[0]];
+            state.error = null;
+        },
+        // Sets a clicked sidebar session as the active session
+        loadSession: (state, action) => {
+            state.sessionId = action.payload;
         }
     },
     extraReducers: (builder) => {
         builder
-            // Handle Chat Stream
+            // --- Handle Chat Stream ---
             .addCase(fetchAgentResponse.pending, (state) => {
                 state.isProcessing = true;
                 state.error = null;
@@ -82,17 +104,39 @@ const chatSlice = createSlice({
                 state.messages.push({
                     id: Date.now(),
                     role: 'agent',
-                    text: "Oppps! Couldn't reach to server.",
+                    text: "Oops! Couldn't reach the server.",
                     timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                 });
             })
 
-            // Handle Log History
+            // --- Handle Loading Specific Chat Messages ---
             .addCase(fetchChatHistory.fulfilled, (state, action) => {
-                state.sessionLogs = action.payload.messages; // Updates your sidebar list
+                // If the backend returns an array of messages, display them.
+                // Otherwise, fallback to the initial greeting.
+                if (action.payload.messages && action.payload.messages.length > 0) {
+                    state.messages = action.payload.messages;
+                } else {
+                    state.messages = [initialState.messages[0]];
+                }
+            })
+
+            // --- Handle Loading Sidebar Session Logs ---
+            .addCase(fetchSessionLog.fulfilled, (state, action) => {
+                state.sessionLogs = action.payload || [];
+            })
+            .addCase(fetchSessionLog.rejected, (state, action) => {
+                state.error = action.payload;
+                console.error("Failed to load session logs:", action.payload);
             });
     }
 });
 
-export const { addUserMessage, clearChat } = chatSlice.actions;
+// Export the newly added reducers
+export const {
+    addUserMessage,
+    clearChat,
+    startNewSession,
+    loadSession
+} = chatSlice.actions;
+
 export default chatSlice.reducer;
