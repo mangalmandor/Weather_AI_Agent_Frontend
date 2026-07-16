@@ -1,20 +1,19 @@
 import { useState, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchWeatherData } from '../redux/weatherSlice';
-import { debounce } from 'lodash'; // Import debounce from lodash
-import { Search, MapPin, Wind, Droplets, Cloud, Loader2, Activity } from 'lucide-react';
+import { debounce } from 'lodash';
+import {
+    Search, MapPin, Wind, Droplets, Cloud, Loader2,
+    Activity, Calendar, Sun, CloudRain, CloudLightning, CloudSnow
+} from 'lucide-react';
 
 const LiveWeather = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const dispatch = useDispatch();
 
-    console.log("Entire Global Store:", useSelector((state) => state));
-
-    // Pull state directly from Redux
     const { currentWeather, isLoading, error } = useSelector((state) => state.weather);
+    console.log(currentWeather);    
 
-    // 1. Create a debounced dispatch function using useCallback
-    // Switch from useCallback to useMemo
     const debouncedSearch = useMemo(
         () =>
             debounce((query) => {
@@ -22,23 +21,31 @@ const LiveWeather = () => {
                     dispatch(fetchWeatherData(query));
                 }
             }, 500),
-        [dispatch] // ESLint can now see and track this dependency clearly
+        [dispatch]
     );
 
-    // 2. Handle input changes and trigger the debounce trigger
     const handleInputChange = (e) => {
         const value = e.target.value;
         setSearchQuery(value);
-        debouncedSearch(value); // Automatically scans as they type
+        debouncedSearch(value);
     };
 
-    // 3. Fallback: If they press enter or click the button, trigger instantly
     const handleManualSearch = (e) => {
         e.preventDefault();
         if (!searchQuery.trim()) return;
 
-        debouncedSearch.cancel(); // Cancel any pending debounced calls
+        debouncedSearch.cancel();
         dispatch(fetchWeatherData(searchQuery));
+    };
+
+    // Helper function to dynamically render icons based on condition string
+    const renderWeatherIcon = (condition) => {
+        const cond = condition.toLowerCase();
+        if (cond.includes('rain') || cond.includes('drizzle')) return <CloudRain className="w-6 h-6 text-blue-400" />;
+        if (cond.includes('storm') || cond.includes('thunder')) return <CloudLightning className="w-6 h-6 text-purple-400" />;
+        if (cond.includes('snow')) return <CloudSnow className="w-6 h-6 text-white" />;
+        if (cond.includes('cloud')) return <Cloud className="w-6 h-6 text-slate-400" />;
+        return <Sun className="w-6 h-6 text-amber-400" />;
     };
 
     return (
@@ -66,7 +73,7 @@ const LiveWeather = () => {
                 <input
                     type="text"
                     value={searchQuery}
-                    onChange={handleInputChange} // Uses the optimized handler
+                    onChange={handleInputChange}
                     placeholder="e.g., Indore, Tokyo, New York..."
                     className="w-full bg-slate-900/50 border border-slate-700 text-white rounded-2xl py-4 pl-12 pr-4 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all shadow-lg placeholder:text-slate-500 backdrop-blur-sm"
                 />
@@ -80,7 +87,7 @@ const LiveWeather = () => {
             </form>
 
             {/* Weather Info Card Container */}
-            <div className="w-full max-w-lg transition-all duration-500 ease-out">
+            <div className="w-full max-w-2xl transition-all duration-500 ease-out pb-12">
                 {!currentWeather && !isLoading && !error && (
                     <div className="flex flex-col items-center justify-center py-16 text-slate-600 border border-dashed border-slate-800 rounded-3xl bg-slate-900/20">
                         <MapPin className="w-12 h-12 mb-3 opacity-20" />
@@ -108,6 +115,7 @@ const LiveWeather = () => {
                             <Cloud className="w-96 h-96 text-blue-300" />
                         </div>
 
+                        {/* Top Section: Live Data */}
                         <div className="flex items-center justify-between mb-8 relative z-10">
                             <div className="flex items-center">
                                 <div className="p-2 bg-blue-500/10 rounded-lg mr-3">
@@ -141,7 +149,7 @@ const LiveWeather = () => {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4 relative z-10">
+                        <div className="grid grid-cols-2 gap-4 relative z-10 mb-10">
                             <div className="bg-slate-900/50 border border-slate-700/50 rounded-2xl p-4 flex items-center hover:border-blue-500/30 transition-colors group">
                                 <div className="p-2 bg-slate-800 rounded-lg mr-3 group-hover:bg-blue-900/30 transition-colors">
                                     <Wind className="w-5 h-5 text-cyan-400" />
@@ -162,6 +170,33 @@ const LiveWeather = () => {
                                 </div>
                             </div>
                         </div>
+
+                        {/* Bottom Section: 7-Day Forecast Prediction */}
+                        {currentWeather.forecast && currentWeather.forecast.length > 0 && (
+                            <div className="relative z-10 pt-4 border-t border-slate-700/50">
+                                <div className="flex items-center mb-6">
+                                    <Calendar className="w-4 h-4 text-cyan-400 mr-2" />
+                                    <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-widest">
+                                        7-Day Trajectory
+                                    </h3>
+                                </div>
+
+                                <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
+                                    {currentWeather.forecast.map((day, idx) => (
+                                        <div
+                                            key={idx}
+                                            className="min-w-[100px] flex-shrink-0 bg-slate-900/60 border border-slate-700/50 rounded-2xl p-4 flex flex-col items-center justify-center hover:border-blue-500/40 hover:bg-slate-800/80 transition-all cursor-default"
+                                        >
+                                            <p className="text-slate-400 text-xs font-medium mb-3 uppercase">{day.date}</p>
+                                            {renderWeatherIcon(day.condition)}
+                                            <p className="text-white font-bold text-lg mt-3">{day.temp}°</p>
+                                            <p className="text-slate-500 text-[10px] mt-1 text-center truncate w-full">{day.condition}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
                     </div>
                 )}
             </div>
