@@ -5,13 +5,12 @@ import {
     fetchAgentResponse,
     clearChat,
     fetchChatHistory,
-    startNewSession, // Ensure your slice implements these or similar actions
+    startNewSession,
     loadSession,
     fetchSessionLog,
-    removeSessionLog  // Add the dispatch action to pull GET /sessions
+    removeSessionLog
 } from '../redux/chatSlice';
 import { Mic, MicOff, Send, Cpu, Globe, Terminal, CloudRain, Wind, Zap, Trash2, PlusCircle, History, X } from 'lucide-react';
-
 
 const WeatherAgentPage = () => {
     const dispatch = useDispatch();
@@ -21,6 +20,8 @@ const WeatherAgentPage = () => {
 
     const [inputQuery, setInputQuery] = useState('');
     const [isListening, setIsListening] = useState(false);
+
+    // Unified state for the history drawer visibility
     const [showHistory, setShowHistory] = useState(false);
     const messagesEndRef = useRef(null);
 
@@ -70,10 +71,15 @@ const WeatherAgentPage = () => {
         }));
     };
 
-    const handleClearChat = () => dispatch(clearChat());
+    // CLEARS CURRENT CHAT & HIDES DRAWER
+    const handleClearChat = () => {
+        setShowHistory(false);
+        dispatch(clearChat());
+    };
 
-    // 4. GENERATE NEW SESSION: Dispatch action to wipe message stack and assign a fresh UUID
+    // 4. GENERATE NEW SESSION: Dispatch action to wipe message stack and assign a fresh UUID & HIDES DRAWER
     const handleNewChat = () => {
+        setShowHistory(false);
         if (dispatch(startNewSession)) {
             dispatch(startNewSession());
         } else {
@@ -154,8 +160,9 @@ const WeatherAgentPage = () => {
                             >
                                 <Trash2 className="w-4 h-4" />
                             </button>
+                            {/* TOGGLES THE DRAWER OPEN/CLOSED */}
                             <button
-                                onClick={() => setShowHistory(true)}
+                                onClick={() => setShowHistory(prev => !prev)}
                                 className="p-2 text-slate-400 hover:text-blue-400 hover:bg-slate-800 rounded-lg transition-colors"
                                 title="Chat History"
                             >
