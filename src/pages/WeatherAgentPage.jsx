@@ -7,9 +7,11 @@ import {
     fetchChatHistory,
     startNewSession, // Ensure your slice implements these or similar actions
     loadSession,
-    fetchSessionLog  // Add the dispatch action to pull GET /sessions
+    fetchSessionLog,
+    removeSessionLog  // Add the dispatch action to pull GET /sessions
 } from '../redux/chatSlice';
 import { Mic, MicOff, Send, Cpu, Globe, Terminal, CloudRain, Wind, Zap, Trash2, PlusCircle, History, X } from 'lucide-react';
+
 
 const WeatherAgentPage = () => {
     const dispatch = useDispatch();
@@ -229,21 +231,35 @@ const WeatherAgentPage = () => {
                                 <div className="flex-1 overflow-y-auto space-y-4 pr-2 scrollbar-thin scrollbar-thumb-slate-800">
                                     {sessionLogs && sessionLogs.length > 0 ? (
                                         sessionLogs.map((item, idx) => (
-                                            <button
-                                                key={item.id || idx}
-                                                onClick={() => handleSelectSession(item.id)}
-                                                className={`w-full text-left p-4 border rounded-xl transition-colors group ${sessionId === item.id
-                                                    ? 'bg-blue-500/10 border-blue-500/40 text-blue-200'
-                                                    : 'bg-slate-900/50 border-slate-800 hover:border-blue-500/30 hover:bg-slate-800 text-slate-300'
-                                                    }`}
-                                            >
-                                                <p className="text-sm font-medium truncate group-hover:text-blue-300">
-                                                    {item.title || `Conversation ${item.id.slice(0, 5)}...`}
-                                                </p>
-                                                <span className="text-[10px] text-slate-500 mt-1 block font-mono">
-                                                    {item.date || "Archived"}
-                                                </span>
-                                            </button>
+                                            <div key={item.id || idx} className="relative group/log">
+                                                {/* The Main Clickable Session Button */}
+                                                <button
+                                                    onClick={() => handleSelectSession(item.id)}
+                                                    className={`w-full text-left p-4 pr-12 border rounded-xl transition-colors ${sessionId === item.id
+                                                        ? 'bg-blue-500/10 border-blue-500/40 text-blue-200'
+                                                        : 'bg-slate-900/50 border-slate-800 hover:border-blue-500/30 hover:bg-slate-800 text-slate-300'
+                                                        }`}
+                                                >
+                                                    <p className="text-sm font-medium truncate">
+                                                        {item.title || `Conversation ${item.id.slice(0, 5)}...`}
+                                                    </p>
+                                                    <span className="text-[10px] text-slate-500 mt-1 block font-mono">
+                                                        {item.date || "Archived"}
+                                                    </span>
+                                                </button>
+
+                                                {/* The Delete Hover Icon */}
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation(); // Prevents the main button from triggering when clicking the trash can
+                                                        dispatch(removeSessionLog(item.id));
+                                                    }}
+                                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg opacity-0 group-hover/log:opacity-100 transition-all"
+                                                    title="Delete Session"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
                                         ))
                                     ) : (
                                         <p className="text-sm text-slate-500 text-center mt-10">No past sessions found.</p>

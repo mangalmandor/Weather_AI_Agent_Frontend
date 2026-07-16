@@ -40,6 +40,18 @@ export const fetchSessionLog = createAsyncThunk(
     }
 );
 
+export const removeSessionLog = createAsyncThunk(
+    'chat/removeSessionLog',
+    async (sessionId, { rejectWithValue }) => {
+        try {
+            await weatherAgentApi.deleteSession(sessionId);
+            return sessionId; // Return the ID so we can filter it out of the UI
+        } catch (error) {
+            return rejectWithValue(error.message);
+        }
+    }
+);
+
 const initialState = {
     messages: [
         {
@@ -116,6 +128,18 @@ const chatSlice = createSlice({
                 if (action.payload.messages && action.payload.messages.length > 0) {
                     state.messages = action.payload.messages;
                 } else {
+                    state.messages = [initialState.messages[0]];
+                }
+            })
+
+            .addCase(removeSessionLog.fulfilled, (state, action) => {
+                // Instantly remove the deleted session from the sidebar array
+                state.sessionLogs = state.sessionLogs.filter(log => log.id !== action.payload);
+
+                // Bonus: If the user deletes the exact session they are currently looking at, 
+                // clear the chat screen so they aren't looking at a ghost session.
+                if (state.sessionId === action.payload) {
+                    state.sessionId = crypto.randomUUID();
                     state.messages = [initialState.messages[0]];
                 }
             })

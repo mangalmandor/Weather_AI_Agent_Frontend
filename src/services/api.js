@@ -32,5 +32,13 @@ export const weatherAgentApi = {
         const response = await fetch(`${BASE_URL}/sessions`);
         if (!response.ok) throw new Error(`Sessions API Error: ${response.status}`);
         return await response.json();
+    },
+
+    deleteSession: async (sessionId) => {
+        const response = await fetch(`http://127.0.0.1:8000/sessions/${sessionId}`, {
+            method: 'DELETE',
+        });
+        if (!response.ok) throw new Error("Failed to delete session");
+        return await response.json();
     }
 };
