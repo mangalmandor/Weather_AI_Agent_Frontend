@@ -30,6 +30,10 @@ const WeatherAgentPage = () => {
     const [showHistory, setShowHistory] = useState(false);
     const messagesEndRef = useRef(null);
 
+    const lastSpokenIdRef = useRef(null); // Remembers the last spoken message
+    const utteranceRef = useRef(null);    // Prevents browser from deleting audio mid-sentence
+    const isInitialMountRef = useRef(true);
+
     const suggestions = [
         { icon: <CloudRain className="w-4 h-4" />, text: "Will it rain in Indore tomorrow?" },
         { icon: <Wind className="w-4 h-4" />, text: "Current wind speed in Tokyo" },
@@ -156,37 +160,84 @@ const WeatherAgentPage = () => {
     };
 
     const speakText = (text) => {
-        // Check if the browser supports speech synthesis
-        if ('speechSynthesis' in window) {
-            // Stop any ongoing speech so they don't overlap
+        if (!('speechSynthesis' in window)) return;
+
+        // Safely cancel previous speech without breaking Chrome
+        if (window.speechSynthesis.speaking) {
             window.speechSynthesis.cancel();
-
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.rate = 1.0; // Speed of speech
-            utterance.pitch = 1.0; // Tone of speech
-
-            // Optional: Pick a natural-sounding English voice if available
-            const voices = window.speechSynthesis.getVoices();
-            const preferredVoice = voices.find(v => v.lang.includes('en') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Microsoft')));
-            if (preferredVoice) {
-                utterance.voice = preferredVoice;
-            }
-
-            window.speechSynthesis.speak(utterance);
         }
+
+        utteranceRef.current = new SpeechSynthesisUtterance(text);
+        utteranceRef.current.rate = 1.0;
+        utteranceRef.current.pitch = 1.0;
+
+        const voices = window.speechSynthesis.getVoices();
+        const preferredVoice = voices.find(v => v.lang.includes('en') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Microsoft')));
+        if (preferredVoice) {
+            utteranceRef.current.voice = preferredVoice;
+        }
+
+        // Slight delay bypasses the browser cancellation bug
+        setTimeout(() => {
+            window.speechSynthesis.speak(utteranceRef.current);
+        }, 50);
     };
 
-    // Automatically read out the latest assistant message
+    // 2. The Bulletproof useEffect
     useEffect(() => {
+        // Wait until the AI is completely done processing/typing before we evaluate
+        if (isProcessing || !messages || messages.length === 0) return;
+
+        // If this is the first time the chat loads, ignore the history so it doesn't speak old chats
+        if (isInitialMountRef.current) {
+            isInitialMountRef.current = false;
+
+            // Set the lock to the last historical message so it's ignored
+            const lastHistoricalMessage = messages[messages.length - 1];
+            lastSpokenIdRef.current = lastHistoricalMessage.id || lastHistoricalMessage._id || messages.length;
+            return;
+        }
+
+        // Now we can safely check for brand new messages
+        const lastMessage = messages[messages.length - 1];
+
+        // 🚨 THE FIX IS HERE: Added 'agent' to the role check! 🚨
+        if (lastMessage.role === 'agent' || lastMessage.role === 'assistant' || lastMessage.role === 'model') {
+            const textToSpeak = lastMessage.text || lastMessage.message;
+            const messageId = lastMessage.id || lastMessage._id || messages.length;
+
+            // If we have text, and we haven't locked this ID yet...
+            if (textToSpeak && lastSpokenIdRef.current !== messageId) {
+
+                // 1. Lock it immediately!
+                lastSpokenIdRef.current = messageId;
+
+                // 2. Speak it!
+                speakText(textToSpeak);
+            }
+        }
+        // We explicitly watch `messages` and `isProcessing`
+    }, [messages, isProcessing]);
+    useEffect(() => {
+        console.log("--------------------------------------------------");
+        console.log("[EFFECT] useEffect triggered. messages array changed.");
+        console.log("[EFFECT] Total messages:", messages ? messages.length : 0);
+
         if (messages && messages.length > 0) {
             const lastMessage = messages[messages.length - 1];
+            console.log("[EFFECT] Last message role:", lastMessage.role);
 
             // If the last message is from the assistant/agent, speak it out loud
             if (lastMessage.role === 'assistant' || lastMessage.role === 'model') {
                 const textToSpeak = lastMessage.text || lastMessage.message;
                 if (textToSpeak) {
+                    console.log("[EFFECT] Assistant message detected! Triggering speakText.");
                     speakText(textToSpeak);
+                } else {
+                    console.log("[EFFECT] Assistant message has no text.");
                 }
+            } else {
+                console.log("[EFFECT] Last message is not from assistant. Ignoring.");
             }
         }
     }, [messages]);
