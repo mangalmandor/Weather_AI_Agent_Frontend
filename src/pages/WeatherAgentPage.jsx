@@ -18,6 +18,8 @@ const WeatherAgentPage = () => {
     // 1. DYNAMIC SESSION ID: Extract active sessionId along with messages and logs
     const { messages, isProcessing, sessionLogs, sessionId } = useSelector((state) => state.chat);
 
+    // const [isVoiceEnabled, setIsVoiceEnabled] = useState(true);
+
     const [inputQuery, setInputQuery] = useState('');
     const [isListening, setIsListening] = useState(false);
 
@@ -152,6 +154,42 @@ const WeatherAgentPage = () => {
             setIsListening(true);
         }
     };
+
+    const speakText = (text) => {
+        // Check if the browser supports speech synthesis
+        if ('speechSynthesis' in window) {
+            // Stop any ongoing speech so they don't overlap
+            window.speechSynthesis.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 1.0; // Speed of speech
+            utterance.pitch = 1.0; // Tone of speech
+
+            // Optional: Pick a natural-sounding English voice if available
+            const voices = window.speechSynthesis.getVoices();
+            const preferredVoice = voices.find(v => v.lang.includes('en') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Microsoft')));
+            if (preferredVoice) {
+                utterance.voice = preferredVoice;
+            }
+
+            window.speechSynthesis.speak(utterance);
+        }
+    };
+
+    // Automatically read out the latest assistant message
+    useEffect(() => {
+        if (messages && messages.length > 0) {
+            const lastMessage = messages[messages.length - 1];
+
+            // If the last message is from the assistant/agent, speak it out loud
+            if (lastMessage.role === 'assistant' || lastMessage.role === 'model') {
+                const textToSpeak = lastMessage.text || lastMessage.message;
+                if (textToSpeak) {
+                    speakText(textToSpeak);
+                }
+            }
+        }
+    }, [messages]);
 
     return (
         <div className="min-h-[calc(100vh-4rem)] bg-slate-950 text-slate-200 font-sans p-6 lg:p-12 flex items-center justify-center relative overflow-hidden">
