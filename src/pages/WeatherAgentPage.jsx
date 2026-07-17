@@ -19,7 +19,7 @@ const TypewriterText = ({ text = "", delay = 15 }) => {
 
     useEffect(() => {
         // Safe: clear text inside useEffect on mount or when text changes
-        setDisplayedText('');
+        // setDisplayedText('');
         let currentIndex = 0;
 
         const safeText = String(text);
@@ -246,13 +246,13 @@ const WeatherAgentPage = () => {
         // We explicitly watch `messages` and `isProcessing`
     }, [messages, isProcessing]);
     useEffect(() => {
-        console.log("--------------------------------------------------");
-        console.log("[EFFECT] useEffect triggered. messages array changed.");
-        console.log("[EFFECT] Total messages:", messages ? messages.length : 0);
+        // console.log("--------------------------------------------------");
+        // console.log("[EFFECT] useEffect triggered. messages array changed.");
+        // console.log("[EFFECT] Total messages:", messages ? messages.length : 0);
 
         if (messages && messages.length > 0) {
             const lastMessage = messages[messages.length - 1];
-            console.log("[EFFECT] Last message role:", lastMessage.role);
+            // console.log("[EFFECT] Last message role:", lastMessage.role);
 
             // If the last message is from the assistant/agent, speak it out loud
             if (lastMessage.role === 'assistant' || lastMessage.role === 'model') {
@@ -261,10 +261,10 @@ const WeatherAgentPage = () => {
                     console.log("[EFFECT] Assistant message detected! Triggering speakText.");
                     speakText(textToSpeak);
                 } else {
-                    console.log("[EFFECT] Assistant message has no text.");
+                    // console.log("[EFFECT] Assistant message has no text.");
                 }
             } else {
-                console.log("[EFFECT] Last message is not from assistant. Ignoring.");
+                // console.log("[EFFECT] Last message is not from assistant. Ignoring.");
             }
         }
     }, [messages]);
