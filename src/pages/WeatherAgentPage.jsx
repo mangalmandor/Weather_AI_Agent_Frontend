@@ -11,6 +11,33 @@ import {
     removeSessionLog
 } from '../redux/chatSlice';
 import { Mic, MicOff, Send, Cpu, Globe, Terminal, CloudRain, Wind, Zap, Trash2, PlusCircle, History, X } from 'lucide-react';
+// import TypewriterText from '../components/TypewriterText';
+
+const TypewriterText = ({ text = "", delay = 15 }) => {
+    // Moved the hook inside the component body where it belongs
+    const [displayedText, setDisplayedText] = useState('');
+
+    useEffect(() => {
+        // Safe: clear text inside useEffect on mount or when text changes
+        setDisplayedText('');
+        let currentIndex = 0;
+
+        const safeText = String(text);
+
+        const intervalId = setInterval(() => {
+            if (currentIndex < safeText.length) {
+                setDisplayedText((prev) => prev + safeText.charAt(currentIndex));
+                currentIndex++;
+            } else {
+                clearInterval(intervalId);
+            }
+        }, delay);
+
+        return () => clearInterval(intervalId);
+    }, [text, delay]);
+
+    return <span>{displayedText}</span>;
+};
 
 const WeatherAgentPage = () => {
     const dispatch = useDispatch();
@@ -325,8 +352,8 @@ const WeatherAgentPage = () => {
                                 Terminal initialized. Awaiting queries...
                             </div>
                         ) : (
-                            messages.map((msg) => (
-                                <div key={msg.id || msg._id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                            messages.map((msg, index) => (
+                                <div key={msg.id || msg._id || index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                                     <div className={`max-w-[85%] rounded-2xl p-4 flex gap-4 ${msg.role === 'user'
                                         ? 'bg-blue-600/20 border border-blue-500/30 text-blue-100 rounded-tr-none'
                                         : 'bg-slate-800/60 border border-slate-700/50 text-slate-300 rounded-tl-none'
@@ -337,7 +364,15 @@ const WeatherAgentPage = () => {
                                             </div>
                                         )}
                                         <div>
-                                            <p className="text-sm leading-relaxed">{msg.text || msg.message}</p>
+                                            {/* THE UPDATE IS HERE */}
+                                            <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                                {msg.role !== 'user' && index === messages.length - 1 ? (
+                                                    <TypewriterText text={msg.text || msg.message} />
+                                                ) : (
+                                                    msg.text || msg.message
+                                                )}
+                                            </p>
+
                                             {msg.timestamp && (
                                                 <span className="text-[10px] text-slate-500 mt-2 block font-mono">
                                                     {msg.timestamp}
