@@ -11,17 +11,12 @@ import {
     removeSessionLog
 } from '../redux/chatSlice';
 import { Mic, MicOff, Send, Cpu, Globe, Terminal, CloudRain, Wind, Zap, Trash2, PlusCircle, History, X } from 'lucide-react';
-// import TypewriterText from '../components/TypewriterText';
 
 const TypewriterText = ({ text = "", delay = 15 }) => {
-    // Moved the hook inside the component body where it belongs
     const [displayedText, setDisplayedText] = useState('');
 
     useEffect(() => {
-        // Safe: clear text inside useEffect on mount or when text changes
-        // setDisplayedText('');
         let currentIndex = 0;
-
         const safeText = String(text);
 
         const intervalId = setInterval(() => {
@@ -45,8 +40,7 @@ const WeatherAgentPage = () => {
     // 1. DYNAMIC SESSION ID: Extract active sessionId along with messages and logs
     const { messages, isProcessing, sessionLogs, sessionId } = useSelector((state) => state.chat);
 
-    // const [isVoiceEnabled, setIsVoiceEnabled] = useState(true);
-
+    const isVoiceEnabled = true;
     const [inputQuery, setInputQuery] = useState('');
     const [isListening, setIsListening] = useState(false);
 
@@ -57,8 +51,8 @@ const WeatherAgentPage = () => {
     const [showHistory, setShowHistory] = useState(false);
     const messagesEndRef = useRef(null);
 
+    const audioRef = useRef(null);
     const lastSpokenIdRef = useRef(null); // Remembers the last spoken message
-    const utteranceRef = useRef(null);    // Prevents browser from deleting audio mid-sentence
     const isInitialMountRef = useRef(true);
 
     const suggestions = [
@@ -186,31 +180,53 @@ const WeatherAgentPage = () => {
         }
     };
 
-    const speakText = (text) => {
-        if (!('speechSynthesis' in window)) return;
+    const speakText = async (text) => {
+        if (!isVoiceEnabled) return;
 
-        // Safely cancel previous speech without breaking Chrome
-        if (window.speechSynthesis.speaking) {
-            window.speechSynthesis.cancel();
+        // 1. Interrupt any currently playing premium voice stream
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current.currentTime = 0; // Reset tracking
         }
 
-        utteranceRef.current = new SpeechSynthesisUtterance(text);
-        utteranceRef.current.rate = 1.0;
-        utteranceRef.current.pitch = 1.0;
+        try {
+            // FIXED: Changed port from 5000 to 8000 to match FastAPI
+            const response = await fetch('http://127.0.0.1:8000/api/tts/generate', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ text }),
+            });
 
-        const voices = window.speechSynthesis.getVoices();
-        const preferredVoice = voices.find(v => v.lang.includes('en') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Microsoft')));
-        if (preferredVoice) {
-            utteranceRef.current.voice = preferredVoice;
+            if (!response.ok) {
+                throw new Error('Failed to fetch audio stream');
+            }
+
+            const blob = await response.blob();
+            const audioUrl = URL.createObjectURL(blob);
+
+            // 2. Assign the new audio object to our Ref tracking
+            const audio = new Audio(audioUrl);
+            audioRef.current = audio;
+
+            // Play the premium voice
+            await audio.play();
+
+            // Clean up the object URL to save client memory
+            audio.onended = () => {
+                URL.revokeObjectURL(audioUrl);
+                if (audioRef.current === audio) {
+                    audioRef.current = null;
+                }
+            };
+
+        } catch (error) {
+            console.error("Error playing AI voice:", error);
         }
-
-        // Slight delay bypasses the browser cancellation bug
-        setTimeout(() => {
-            window.speechSynthesis.speak(utteranceRef.current);
-        }, 50);
     };
 
-    // 2. The Bulletproof useEffect
+    // Bulletproof useEffect with Safety Lock Mechanisms
     useEffect(() => {
         // Wait until the AI is completely done processing/typing before we evaluate
         if (isProcessing || !messages || messages.length === 0) return;
@@ -228,14 +244,12 @@ const WeatherAgentPage = () => {
         // Now we can safely check for brand new messages
         const lastMessage = messages[messages.length - 1];
 
-        // 🚨 THE FIX IS HERE: Added 'agent' to the role check! 🚨
         if (lastMessage.role === 'agent' || lastMessage.role === 'assistant' || lastMessage.role === 'model') {
             const textToSpeak = lastMessage.text || lastMessage.message;
             const messageId = lastMessage.id || lastMessage._id || messages.length;
 
             // If we have text, and we haven't locked this ID yet...
             if (textToSpeak && lastSpokenIdRef.current !== messageId) {
-
                 // 1. Lock it immediately!
                 lastSpokenIdRef.current = messageId;
 
@@ -243,31 +257,7 @@ const WeatherAgentPage = () => {
                 speakText(textToSpeak);
             }
         }
-        // We explicitly watch `messages` and `isProcessing`
     }, [messages, isProcessing]);
-    useEffect(() => {
-        // console.log("--------------------------------------------------");
-        // console.log("[EFFECT] useEffect triggered. messages array changed.");
-        // console.log("[EFFECT] Total messages:", messages ? messages.length : 0);
-
-        if (messages && messages.length > 0) {
-            const lastMessage = messages[messages.length - 1];
-            // console.log("[EFFECT] Last message role:", lastMessage.role);
-
-            // If the last message is from the assistant/agent, speak it out loud
-            if (lastMessage.role === 'assistant' || lastMessage.role === 'model') {
-                const textToSpeak = lastMessage.text || lastMessage.message;
-                if (textToSpeak) {
-                    console.log("[EFFECT] Assistant message detected! Triggering speakText.");
-                    speakText(textToSpeak);
-                } else {
-                    // console.log("[EFFECT] Assistant message has no text.");
-                }
-            } else {
-                // console.log("[EFFECT] Last message is not from assistant. Ignoring.");
-            }
-        }
-    }, [messages]);
 
     return (
         <div className="min-h-[calc(100vh-4rem)] bg-slate-950 text-slate-200 font-sans p-6 lg:p-12 flex items-center justify-center relative overflow-hidden">
