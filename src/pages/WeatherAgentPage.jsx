@@ -641,8 +641,8 @@ const WeatherAgentPage = () => {
 
     const suggestions = [
         { icon: <CloudRain className="w-4 h-4" />, text: "Will it rain in Indore tomorrow?" },
-        { icon: <Wind className="w-4 h-4" />, text: "Current wind speed in Tokyo" },
-        { icon: <Zap className="w-4 h-4" />, text: "Track severe storms near me" }
+        { icon: <Wind className="w-4 h-4" />, text: "Current wind speed in Ujjain?" },
+        { icon: <Zap className="w-4 h-4" />, text: "What is the weather in pune?" }
     ];
 
     useEffect(() => {
