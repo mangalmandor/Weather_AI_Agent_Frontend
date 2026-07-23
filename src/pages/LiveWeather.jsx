@@ -1,7 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchWeatherData } from '../redux/weatherSlice';
-import { debounce } from 'lodash';
 import {
     Search, MapPin, Wind, Droplets, Cloud, Loader2,
     Activity, Calendar, Sun, CloudRain, CloudLightning, CloudSnow
@@ -9,41 +8,56 @@ import {
 
 const LiveWeather = () => {
     const [searchQuery, setSearchQuery] = useState('');
+    const [minLoadingTimer, setMinLoadingTimer] = useState(false);
     const dispatch = useDispatch();
-    const [isTyping, setIsTyping] = useState(false);
 
     const { currentWeather, isLoading, error } = useSelector((state) => state.weather);
-    console.log(currentWeather);
-    const showSkeleton = isLoading || isTyping;
 
-    const debouncedSearch = useMemo(
-        () =>
-            debounce((query) => {
-                setIsTyping(false);
-                if (query.trim()) {
-                    dispatch(fetchWeatherData(query));
-                }
-            }, 500),
-        [dispatch]
-    );
+    // Skeleton shows if Redux is fetching OR if our minimum timer is active
+    const showSkeleton = isLoading || minLoadingTimer;
+
+    // Ref to track precise skeleton mount timestamp across renders
+    const skeletonStartTime = useRef(null);
+
+    // 1. Monitor real UI Skeleton duration
+    useEffect(() => {
+        if (showSkeleton) {
+            skeletonStartTime.current = performance.now();
+            console.log('%c💀 [Skeleton] Mounted to DOM', 'color: #38bdf8; font-weight: bold;');
+        } else if (skeletonStartTime.current) {
+            const duration = (performance.now() - skeletonStartTime.current).toFixed(2);
+            console.log(`%c✨ [Skeleton] Unmounted. Total display time: ${duration} ms`, 'color: #34d399; font-weight: bold;');
+            skeletonStartTime.current = null;
+        }
+    }, [showSkeleton]);
 
     const handleInputChange = (e) => {
-        const value = e.target.value;
-        setSearchQuery(value);
-
-        if (value.trim()) setIsTyping(true);
-        if (!value.trim()) setIsTyping(false);
-
-        debouncedSearch(value);
+        setSearchQuery(e.target.value);
     };
 
-    const handleManualSearch = (e) => {
+    const handleCheckWeather = async (e) => {
         e.preventDefault();
         if (!searchQuery.trim()) return;
 
-        setIsTyping(false);
-        debouncedSearch.cancel();
-        dispatch(fetchWeatherData(searchQuery));
+        console.log(`%c🚀 [API Request] Fetching weather for "${searchQuery}"...`, 'color: #facc15; font-weight: bold;');
+        const apiStartTime = performance.now();
+
+        setMinLoadingTimer(true);
+
+        try {
+            // 2. Measure actual API round-trip latency
+            await dispatch(fetchWeatherData(searchQuery)).unwrap();
+            const apiLatency = (performance.now() - apiStartTime).toFixed(2);
+            console.log(`%c⏱️ [API Response Time]: ${apiLatency} ms`, 'color: #a78bfa; font-weight: bold;');
+        } catch (err) {
+            const apiLatency = (performance.now() - apiStartTime).toFixed(2);
+            console.log(`%c❌ [API Error] Failed after ${apiLatency} ms`, 'color: #f87171; font-weight: bold;', err);
+        }
+
+        // 3. Keep skeleton visible for at least 800ms
+        setTimeout(() => {
+            setMinLoadingTimer(false);
+        }, 800);
     };
 
     // Helper function to dynamically render icons based on condition string
@@ -74,29 +88,29 @@ const LiveWeather = () => {
             </div>
 
             {/* Search Bar Form */}
-            <form onSubmit={handleManualSearch} className="w-full max-w-lg mb-12 relative group">
+            <form onSubmit={handleCheckWeather} className="w-full max-w-lg mb-12 relative group">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Search className={`w-5 h-5 transition-colors duration-300 ${isLoading ? 'text-cyan-400' : 'text-slate-400 group-focus-within:text-blue-400'}`} />
+                    <Search className={`w-5 h-5 transition-colors duration-300 ${showSkeleton ? 'text-cyan-400' : 'text-slate-400 group-focus-within:text-blue-400'}`} />
                 </div>
                 <input
                     type="text"
                     value={searchQuery}
                     onChange={handleInputChange}
                     placeholder="e.g., Indore, Tokyo, New York..."
-                    className="w-full bg-slate-900/50 border border-slate-700 text-white rounded-2xl py-4 pl-12 pr-4 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all shadow-lg placeholder:text-slate-500 backdrop-blur-sm"
+                    className="w-full bg-slate-900/50 border border-slate-700 text-white rounded-2xl py-4 pl-12 pr-36 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all shadow-lg placeholder:text-slate-500 backdrop-blur-sm"
                 />
                 <button
                     type="submit"
-                    disabled={isLoading}
-                    className="absolute inset-y-2 right-2 px-6 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50 flex items-center shadow-[0_0_15px_rgba(37,99,235,0.2)]"
+                    disabled={showSkeleton}
+                    className="absolute inset-y-2 right-2 px-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50 flex items-center shadow-[0_0_15px_rgba(37,99,235,0.2)]"
                 >
-                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Scan'}
+                    {showSkeleton ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Check Weather'}
                 </button>
             </form>
 
             {/* Weather Info Card Container */}
             <div className="w-full max-w-2xl transition-all duration-500 ease-out pb-12">
-                {!currentWeather && !isLoading && !error && (
+                {!currentWeather && !showSkeleton && !error && (
                     <div className="flex flex-col items-center justify-center py-16 text-slate-600 border border-dashed border-slate-800 rounded-3xl bg-slate-900/20">
                         <MapPin className="w-12 h-12 mb-3 opacity-20" />
                         <p>Awaiting location coordinates...</p>
@@ -107,7 +121,6 @@ const LiveWeather = () => {
                 {showSkeleton && (
                     <div className="bg-slate-900/40 backdrop-blur-md border border-slate-800 rounded-3xl p-8 shadow-2xl relative overflow-hidden w-full animate-pulse">
 
-                        {/* Skeleton Top Section */}
                         <div className="flex items-center justify-between mb-8">
                             <div className="flex items-center">
                                 <div className="w-10 h-10 bg-slate-800/80 rounded-lg mr-3"></div>
@@ -119,7 +132,6 @@ const LiveWeather = () => {
                             <div className="w-14 h-6 bg-slate-800/80 rounded-full"></div>
                         </div>
 
-                        {/* Skeleton Middle Section */}
                         <div className="flex items-center justify-between mb-8 border-b border-slate-700/50 pb-8">
                             <div>
                                 <div className="w-32 h-20 bg-slate-800/80 rounded-xl mb-3"></div>
@@ -131,13 +143,11 @@ const LiveWeather = () => {
                             </div>
                         </div>
 
-                        {/* Skeleton Grid Section */}
                         <div className="grid grid-cols-2 gap-4 mb-10">
                             <div className="h-20 bg-slate-800/80 rounded-2xl"></div>
                             <div className="h-20 bg-slate-800/80 rounded-2xl"></div>
                         </div>
 
-                        {/* Skeleton Bottom Forecast Section */}
                         <div className="pt-4 border-t border-slate-700/50">
                             <div className="w-32 h-4 bg-slate-800/80 rounded-md mb-6"></div>
                             <div className="flex gap-4 overflow-hidden">
@@ -149,7 +159,7 @@ const LiveWeather = () => {
                     </div>
                 )}
 
-                {error && !isLoading && (
+                {error && !showSkeleton && (
                     <div className="flex flex-col items-center justify-center py-8 text-red-400 border border-red-900/30 rounded-3xl bg-red-950/10 p-6 text-center">
                         <p className="font-semibold">Scan Failed</p>
                         <p className="text-xs text-slate-400 mt-1">{error}</p>
@@ -243,7 +253,6 @@ const LiveWeather = () => {
                                 </div>
                             </div>
                         )}
-
                     </div>
                 )}
             </div>
