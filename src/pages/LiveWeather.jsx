@@ -9,14 +9,13 @@ import {
 const LiveWeather = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [minLoadingTimer, setMinLoadingTimer] = useState(false);
+    const [clearOnReveal, setClearOnReveal] = useState(false); // New state to track clearing
     const dispatch = useDispatch();
 
     const { currentWeather, isLoading, error } = useSelector((state) => state.weather);
 
     // Skeleton shows if Redux is fetching OR if our minimum timer is active
     const showSkeleton = isLoading || minLoadingTimer;
-
-    // Ref to track precise skeleton mount timestamp across renders
     const skeletonStartTime = useRef(null);
 
     // 1. Monitor real UI Skeleton duration
@@ -31,30 +30,43 @@ const LiveWeather = () => {
         }
     }, [showSkeleton]);
 
+    // 2. Clear the input field exactly when the skeleton drops and UI prints
+    useEffect(() => {
+        if (!showSkeleton && clearOnReveal) {
+            setSearchQuery('');
+            setClearOnReveal(false);
+        }
+    }, [showSkeleton, clearOnReveal]);
+
     const handleInputChange = (e) => {
         setSearchQuery(e.target.value);
     };
 
     const handleCheckWeather = async (e) => {
         e.preventDefault();
-        if (!searchQuery.trim()) return;
 
-        console.log(`%c🚀 [API Request] Fetching weather for "${searchQuery}"...`, 'color: #facc15; font-weight: bold;');
+        // Capture the query so we don't lose it if the state changes during the await
+        const queryToFetch = searchQuery;
+        if (!queryToFetch.trim()) return;
+
+        console.log(`%c🚀 [API Request] Fetching weather for "${queryToFetch}"...`, 'color: #facc15; font-weight: bold;');
         const apiStartTime = performance.now();
 
         setMinLoadingTimer(true);
 
         try {
-            // 2. Measure actual API round-trip latency
-            await dispatch(fetchWeatherData(searchQuery)).unwrap();
+            await dispatch(fetchWeatherData(queryToFetch)).unwrap();
             const apiLatency = (performance.now() - apiStartTime).toFixed(2);
             console.log(`%c⏱️ [API Response Time]: ${apiLatency} ms`, 'color: #a78bfa; font-weight: bold;');
+
+            // Queue the input to be cleared once the skeleton drops
+            setClearOnReveal(true);
         } catch (err) {
             const apiLatency = (performance.now() - apiStartTime).toFixed(2);
             console.log(`%c❌ [API Error] Failed after ${apiLatency} ms`, 'color: #f87171; font-weight: bold;', err);
         }
 
-        // 3. Keep skeleton visible for at least 800ms
+        // Keep skeleton visible for at least 800ms
         setTimeout(() => {
             setMinLoadingTimer(false);
         }, 800);
