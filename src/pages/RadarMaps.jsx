@@ -1,4 +1,4 @@
-import { Map, Clock, Activity, Radar } from 'lucide-react';
+import { Map, Clock, Activity } from 'lucide-react';
 
 const RadarMaps = () => {
     return (
