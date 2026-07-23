@@ -1,8 +1,31 @@
-import { Globe, ShieldAlert, Zap, CloudLightning, Navigation } from 'lucide-react';
+import { Globe, ShieldAlert, Zap, CloudLightning, Navigation, AlertTriangle } from 'lucide-react';
 
 const HomePage = () => {
     return (
         <div className="min-h-screen bg-slate-950 text-slate-200 font-sans overflow-y-auto">
+
+            {/* Moving Alert Marquee */}
+            <div className="w-full bg-amber-500/10 border-b border-amber-500/20 py-2 overflow-hidden flex items-center relative z-50">
+                <style>{`
+                    @keyframes marquee {
+                        0% { transform: translateX(100vw); }
+                        100% { transform: translateX(-100%); }
+                    }
+                    .animate-marquee {
+                        display: inline-block;
+                        white-space: nowrap;
+                        animation: marquee 25s linear infinite;
+                    }
+                `}</style>
+                <div className="animate-marquee flex items-center">
+                    <AlertTriangle className="w-4 h-4 text-amber-500 mr-3 inline" />
+                    <span className="text-amber-400 text-sm font-semibold tracking-wide uppercase">
+                        Weather Advisory: Please take necessary precautions during heavy rain and severe weather conditions. Avoid waterlogged areas, secure loose outdoor objects, and limit unnecessary travel.
+                    </span>
+                    <AlertTriangle className="w-4 h-4 text-amber-500 ml-3 inline" />
+                </div>
+            </div>
+
             {/* Hero Section */}
             <section className="relative flex flex-col items-center justify-center min-h-[70vh] text-center p-6 overflow-hidden">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-blue-900/40 via-slate-950 to-slate-950 -z-10"></div>
